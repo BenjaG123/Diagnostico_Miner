@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Grafico de Palabras en Funciones</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://d3js.org/d3.v7.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0d1117;
+      --surface: rgba(255,255,255,0.05);
+      --border: rgba(255,255,255,0.1);
+      --accent: #58a6ff;
+      --accent2: #bc8cff;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --bar-gradient-start: #58a6ff;
+      --bar-gradient-end: #bc8cff;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      overflow: hidden;
+    }
+
+    /* Animated background */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 80% 50% at 20% 10%, rgba(88,166,255,0.08) 0%, transparent 60%),
+        radial-gradient(ellipse 60% 40% at 80% 90%, rgba(188,140,255,0.08) 0%, transparent 60%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      padding: 24px 32px;
+      gap: 16px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .logo-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+    }
+    h1 {
+      font-size: 1.4rem;
+      font-weight: 700;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    /* Status pill */
+    .status-bar {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      backdrop-filter: blur(8px);
+    }
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #3fb950;
+      animation: pulse 2s infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; } 50% { opacity: 0.3; }
+    }
+
+    /* Controls */
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 20px;
+      backdrop-filter: blur(12px);
+      flex-shrink: 0;
+    }
+    label { font-size: 0.85rem; color: var(--muted); font-weight: 500; }
+    .slider-group { display: flex; align-items: center; gap: 12px; }
+    input[type=range] {
+      -webkit-appearance: none;
+      width: 180px;
+      height: 4px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      border-radius: 99px;
+      outline: none;
+    }
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px; height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      box-shadow: 0 0 6px rgba(88,166,255,0.6);
+      cursor: pointer;
+    }
+    .top-n-value {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--accent);
+      min-width: 28px;
+      text-align: center;
+    }
+    .stat {
+      margin-left: auto;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .stat strong { color: var(--text); }
+
+    /* Chart card */
+    .chart-card {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px 24px;
+      backdrop-filter: blur(12px);
+      overflow: hidden;
+      position: relative;
+    }
+    .chart-card h2 {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 16px;
+    }
+
+    #chart { width: 100%; height: calc(100% - 36px); }
+
+    /* D3 bars */
+    .bar rect {
+      rx: 6; ry: 6;
+      transition: opacity 0.2s;
+    }
+    .bar rect:hover { opacity: 0.85; }
+    .bar-label {
+      font-size: 12px;
+      font-weight: 600;
+      fill: var(--text);
+      dominant-baseline: middle;
+    }
+    .count-label {
+      font-size: 11px;
+      fill: var(--muted);
+      dominant-baseline: middle;
+    }
+    .axis text {
+      font-family: 'Inter', sans-serif;
+      font-size: 12px;
+      fill: var(--muted);
+    }
+    .axis path, .axis line {
+      stroke: var(--border);
+    }
+    .grid line {
+      stroke: var(--border);
+      stroke-dasharray: 3 3;
+    }
+    .grid path { stroke: none; }
+
+    /* Empty state */
+    .empty {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      color: var(--muted);
+    }
+    .empty .icon { font-size: 3rem; }
+    .empty p { font-size: 0.9rem; }
+
+    /* Last updated */
+    .last-updated {
+      font-size: 0.75rem;
+      color: var(--muted);
+      text-align: right;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <div>
+        <h1>Grafico de palabras mas frecuentes</h1>
+      </div>
+    </div>
+    <div class="status-bar">
+      <div class="pill" id="wordCountPill">
+        <span>0 palabras únicas</span>
+      </div>
+      <div class="pill" id="statusPill">
+        <div class="dot"></div>
+        <span>Conectando…</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Controls -->
+  <div class="controls">
+    <label for="topN">Top-N palabras:</label>
+    <div class="slider-group">
+      <input type="range" id="topN" min="5" max="50" value="20" step="5" />
+      <span class="top-n-value" id="topNValue">20</span>
+    </div>
+    <span class="stat">Mostrando <strong id="showing">0</strong> de <strong id="total">0</strong></span>
+  </div>
+
+  <!-- Chart card -->
+  <div class="chart-card">
+    <h2>Palabras más frecuentes en nombres de funciones</h2>
+    <svg id="chart"></svg>
+    <div class="empty" id="empty">
+      <p>Esperando datos del Miner…</p>
+    </div>
+  </div>
+
+  <div class="last-updated" id="lastUpdated">—</div>
+</div>
+
+<script>
+  // ── Config ──────────────────────────────────────────────────────────────────
+  let topN = 20;
+  let currentData = {};
+
+  const TRANSITION_DURATION = 600;
+
+  // ── Elements ────────────────────────────────────────────────────────────────
+  const slider       = document.getElementById('topN');
+  const topNValue    = document.getElementById('topNValue');
+  const wordCountEl  = document.getElementById('wordCountPill').querySelector('span');
+  const statusEl     = document.getElementById('statusPill').querySelector('span');
+  const showingEl    = document.getElementById('showing');
+  const totalEl      = document.getElementById('total');
+  const lastUpdEl    = document.getElementById('lastUpdated');
+  const emptyEl      = document.getElementById('empty');
+
+  slider.addEventListener('input', () => {
+    topN = +slider.value;
+    topNValue.textContent = topN;
+    renderChart(currentData);
+  });
+
+  // ── D3 Chart ────────────────────────────────────────────────────────────────
+  const svg = d3.select('#chart');
+  let g; // main group
+  const margin = { top: 8, right: 90, bottom: 8, left: 110 };
+
+  // Color scale: each bar gets a color interpolated from blue → purple by rank
+  const colorScale = d3.scaleSequential()
+    .interpolator(d3.interpolateRgb('#58a6ff', '#bc8cff'));
+
+  function getSize() {
+    const el = document.getElementById('chart');
+    return { width: el.clientWidth, height: el.clientHeight };
+  }
+
+  function initChart() {
+    svg.selectAll('*').remove();
+    const { width, height } = getSize();
+    g = svg.append('g').attr('transform', `translate(${margin.left},${margin.top})`);
+    g.append('g').attr('class', 'grid');
+    g.append('g').attr('class', 'x-axis axis');
+    g.append('g').attr('class', 'bars');
+  }
+
+  function renderChart(data) {
+    const entries = Object.entries(data)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, topN);
+
+    emptyEl.style.display = entries.length === 0 ? 'flex' : 'none';
+    showingEl.textContent = entries.length;
+    totalEl.textContent   = Object.keys(data).length;
+
+    if (entries.length === 0) return;
+
+    const { width, height } = getSize();
+    const W = width - margin.left - margin.right;
+    const H = height - margin.top - margin.bottom;
+    const rowH = Math.min(36, Math.floor(H / entries.length));
+
+    const x = d3.scaleLinear()
+      .domain([0, d3.max(entries, d => d[1]) * 1.05])
+      .range([0, W]);
+
+    const y = d3.scaleBand()
+      .domain(entries.map(d => d[0]))
+      .range([0, entries.length * rowH])
+      .padding(0.25);
+
+    // Grid
+    g.select('.grid')
+      .call(d3.axisBottom(x).ticks(5).tickSize(entries.length * rowH).tickFormat(''))
+      .attr('transform', 'translate(0,0)')
+      .select('.domain').remove();
+
+    // X axis (top)
+    g.select('.x-axis')
+      .transition().duration(TRANSITION_DURATION)
+      .call(d3.axisTop(x).ticks(5).tickFormat(d3.format(',d')));
+
+    // Bars (general update pattern)
+    const bars = g.select('.bars').selectAll('.bar')
+      .data(entries, d => d[0]);
+
+    // EXIT
+    bars.exit()
+      .transition().duration(TRANSITION_DURATION)
+      .attr('transform', d => `translate(0,${y(d[0]) ?? -50})`)
+      .style('opacity', 0)
+      .remove();
+
+    // ENTER
+    const barsEnter = bars.enter()
+      .append('g')
+      .attr('class', 'bar')
+      .attr('transform', d => `translate(0,${y(d[0]) ?? H})`)
+      .style('opacity', 0);
+
+    barsEnter.append('rect');
+    barsEnter.append('text').attr('class', 'bar-label');
+    barsEnter.append('text').attr('class', 'count-label');
+
+    // ENTER + UPDATE
+    const barsUpdate = barsEnter.merge(bars);
+
+    barsUpdate.transition().duration(TRANSITION_DURATION)
+      .attr('transform', d => `translate(0,${y(d[0])})`)
+      .style('opacity', 1);
+
+    // Update color scale domain based on number of entries
+    colorScale.domain([0, entries.length - 1]);
+
+    barsUpdate.select('rect')
+      .transition().duration(TRANSITION_DURATION)
+      .attr('x', 0)
+      .attr('y', 0)
+      .attr('height', y.bandwidth())
+      .attr('width', d => Math.max(4, x(d[1])))
+      .attr('rx', 6)
+      .attr('fill', (d, i) => colorScale(i));
+
+    barsUpdate.select('.bar-label')
+      .text(d => d[0])
+      .attr('x', -8)
+      .attr('y', y.bandwidth() / 2)
+      .attr('text-anchor', 'end');
+
+    barsUpdate.select('.count-label')
+      .transition().duration(TRANSITION_DURATION)
+      .attr('x', d => Math.max(4, x(d[1])) + 8)
+      .attr('y', y.bandwidth() / 2)
+      .text(d => d3.format(',d')(d[1]));
+  }
+
+  initChart();
+  window.addEventListener('resize', () => { initChart(); renderChart(currentData); });
+
+  // ── SSE Connection ───────────────────────────────────────────────────────────
+  function connect() {
+    const es = new EventSource('/stream');
+
+    es.onopen = () => {
+      statusEl.textContent = 'En vivo';
+    };
+
+    es.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        currentData = data;
+        const count = Object.keys(data).length;
+        wordCountEl.textContent = `${count.toLocaleString()} palabras únicas`;
+        lastUpdEl.textContent = `Última actualización: ${new Date().toLocaleTimeString()}`;
+        renderChart(data);
+      } catch (e) {
+        console.warn('Parse error:', e);
+      }
+    };
+
+    es.onerror = () => {
+      statusEl.textContent = 'Reconectando…';
+      es.close();
+      setTimeout(connect, 3000);
+    };
+  }
+
+  connect();
+</script>
+</body>
+</html>

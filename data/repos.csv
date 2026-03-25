@@ -1,0 +1,13 @@
+nombre,url,lenguaje
+tensorflow,https://github.com/tensorflow/tensorflow.git,python
+pytorch,https://github.com/pytorch/pytorch.git,python
+scikit-learn,https://github.com/scikit-learn/scikit-learn.git,python
+keras,https://github.com/keras-team/keras.git,python
+pandas,https://github.com/pandas-dev/pandas.git,python
+spring-boot,https://github.com/spring-projects/spring-boot.git,java
+hadoop,https://github.com/apache/hadoop.git,java
+jenkins,https://github.com/jenkinsci/jenkins.git,java
+retrofit,https://github.com/square/retrofit.git,java
+netty,https://github.com/netty/netty.git,java
+
+
